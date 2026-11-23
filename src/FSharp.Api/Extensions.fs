@@ -7,11 +7,17 @@ open Donald
 open Farse
 open NodaTime.Text
 open Orsak
+open Orsak.Scoped
 
 [<AutoOpen>]
 module Operators =
 
     let (!) = ignore
+
+[<AutoOpen>]
+module Builders =
+
+    let transaction = CompletableScopeCreatingEffectBuilder<SqlTransactionScope>()
 
 module Option =
 
@@ -52,8 +58,15 @@ module LocalDate =
 module SqlConnection =
 
     let get () =
-        Effect.Create(fun (env:#ISqlConnection) ->
+        Effect.Create(fun (env:#IDatabase) ->
             env.GetSqlConnection()
+        )
+
+module SqlTransaction =
+
+    let get () =
+        Effect.Create(fun (env:#IDatabase) ->
+            env.GetSqlTransaction()
         )
 
 module Db =
@@ -64,6 +77,11 @@ module Db =
             if dataParam.DbType = DbType.DateTime then
                 dataParam.DbType <- DbType.DateTime2
         dbUnit
+
+    let setSqlTransaction transaction dbUnit =
+        match transaction with
+        | Some tx -> Db.setTransaction tx dbUnit
+        | None -> dbUnit
 
 module CancellationToken =
 

@@ -2,6 +2,7 @@ namespace FSharp.Api
 
 open System
 open System.Net.Http
+open System.Threading.Tasks
 open Microsoft.Data.SqlClient
 open Microsoft.Extensions.Logging
 
@@ -21,21 +22,39 @@ module AppEnv =
                 }
             )
 
-        {
-            new IAppEnv with
-                member _.GetSqlConnection() = opened.Force()
-                member _.CreateGuid() = newGuid ()
-                member _.GetCurrentTime() = getTime ()
-                member _.GetLogger(name) = loggerFactory.CreateLogger(name)
-                member _.GetCancellationToken() = cancellationToken
-                member _.GetHttpClient() = httpClientFactory.CreateClient()
-                member _.GetAppSettings() = appSettings
+        let rec env transaction =
+            {
+                new IAppEnv with
+                    member _.GetSqlConnection() = opened.Force()
+                    member _.GetSqlTransaction() = transaction
+                    member _.CreateGuid() = newGuid ()
+                    member _.GetCurrentTime() = getTime ()
+                    member _.GetLogger(name) = loggerFactory.CreateLogger(name)
+                    member _.GetCancellationToken() = cancellationToken
+                    member _.GetHttpClient() = httpClientFactory.CreateClient()
+                    member _.GetAppSettings() = appSettings
 
-            interface IDisposable with
-                member _.Dispose() =
-                    sqlConnection.Dispose()
+                    member _.BeginScope() =
+                        match transaction with
+                        | Some tx -> ValueTask<SqlTransactionScope>(Joined tx)
+                        | None ->
+                            ValueTask<SqlTransactionScope>(
+                                task {
+                                    let! conn = opened.Force()
+                                    let! tx = conn.BeginTransactionAsync(cancellationToken)
+                                    return Owned (tx :?> SqlTransaction)
+                                }
+                            )
 
-            interface IAsyncDisposable with
-                member _.DisposeAsync() =
-                    sqlConnection.DisposeAsync()
-        }
+                    member _.Grow(scope) = env (Some scope.Transaction)
+
+                interface IDisposable with
+                    member _.Dispose() =
+                        sqlConnection.Dispose()
+
+                interface IAsyncDisposable with
+                    member _.DisposeAsync() =
+                        sqlConnection.DisposeAsync()
+            }
+
+        env None

@@ -9,6 +9,7 @@ open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.Logging
 open NodaTime
 open Orsak
+open Orsak.Scoped
 
 [<NoComparison>]
 type Integrations = {
@@ -39,14 +40,35 @@ module AppSettings =
             env.GetAppSettings()
         )
 
+[<NoComparison>]
+type SqlTransactionScope =
+    | Owned of SqlTransaction
+    | Joined of SqlTransaction
+
+    member this.Transaction =
+        match this with
+        | Owned tx | Joined tx -> tx
+
+    interface CompletableScope with
+        member this.Complete() =
+            match this with
+            | Owned tx -> ValueTask(tx.CommitAsync())
+            | Joined _ -> ValueTask()
+
+        member this.DisposeAsync() =
+            match this with
+            | Owned tx -> tx.DisposeAsync()
+            | Joined _ -> ValueTask()
+
 type IGuid =
     abstract CreateGuid: unit -> Guid
 
 type IInstant =
     abstract GetCurrentTime: unit -> Instant
 
-type ISqlConnection =
+type IDatabase =
     abstract GetSqlConnection: unit -> Task<SqlConnection>
+    abstract GetSqlTransaction: unit -> SqlTransaction option
 
 type ICancellationToken =
     abstract GetCancellationToken: unit -> CancellationToken
@@ -61,7 +83,8 @@ type IAppEnv =
     inherit IGuid
     inherit IInstant
     inherit ILogging
-    inherit ISqlConnection
+    inherit IDatabase
     inherit ICancellationToken
     inherit IHttpClient
     inherit IAppSettings
+    inherit IGrowsInto<SqlTransactionScope, IAppEnv>

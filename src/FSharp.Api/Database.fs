@@ -14,12 +14,15 @@ module Database =
         eff {
             let! conn = SqlConnection.get ()
             let! token = CancellationToken.get ()
+            let! transaction = SqlTransaction.get ()
+
             return
                 conn
                 |> Db.newCommand sql
                 |> Db.setParams param
                 |> Db.useDateTime2
                 |> Db.setCancellationToken token
+                |> Db.setSqlTransaction transaction
         }
 
     let private exec sql param =
