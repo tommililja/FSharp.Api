@@ -19,7 +19,7 @@ module MemberTests =
 
             use! app =
                 TestApp.create
-                    (GuidGen.single member'.Id)
+                    (GuidGen.list [ member'.Id; member'.CardToken ])
                     (TimeGen.single member'.MemberSince)
 
             !app.HttpHandlers
