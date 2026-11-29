@@ -43,13 +43,13 @@ module Database =
             return! Db.Async.exec cmd
         }
 
-    let private trySingle sql param map =
+    let trySingle sql param map =
         eff {
             let! cmd = query sql param
             return! Db.Async.querySingle map cmd
         }
 
-    let private list sql param map =
+    let list sql param map =
         eff {
             let! cmd = query sql param
             return! Db.Async.query map cmd
