@@ -123,6 +123,7 @@ module Card =
             | Blocked _ -> return! Error CardBlocked
             | Active | Expired _ -> return { card with ExpiresAt = now + validity }
         }
+
 type RegistrationError =
     | TooYoung of minimumAge:int
 

@@ -41,16 +41,16 @@ module RegisterMemberHandler =
                 |> Database.Members.tryGetByEmail
                 |> Effect.noneOr (Conflict "Member is already registered.")
 
-            let! _data =
-                request.Email
-                |> ExampleService.getData
-                |> Effect.changeError (ignore >> InternalServerError)
-
             let! member' =
                 Member.register request.Email request.BirthDate
                 |> Effect.changeError (function
                     | TooYoung age -> UnprocessableContent $"Members must be at least %i{age} years old."
                 )
+
+            let! _data =
+                request.Email
+                |> ExampleService.getData
+                |> Effect.changeError (ignore >> InternalServerError)
 
             do! commit member'
 

@@ -180,11 +180,6 @@ module MemberTests =
                     (GuidGen.single member'.Id)
                     (TimeGen.single member'.MemberSince)
 
-            !app.HttpHandlers
-                .Expect(HttpMethod.Get, "/test")
-                .WithExactQueryString($"?email=%s{member'.Email}")
-                .Respond("application/json", """{ "data": "123" }""")
-
             let request =
                 JObj [
                     "email", JStr member'.Email
