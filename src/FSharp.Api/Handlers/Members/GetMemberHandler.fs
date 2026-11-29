@@ -1,6 +1,5 @@
 namespace FSharp.Api
 
-open System.Data
 open Donald
 open Farse
 open Microsoft.Extensions.Logging
@@ -8,22 +7,6 @@ open NodaTime
 open Orsak
 
 module GetMemberHandler =
-
-    let private reader (x:IDataReader) =
-        JObj [
-            "id", JStr (x.ReadGuid "Id" |> Guid.asString)
-            "email", JStr (x.ReadString "Email")
-            "birthDate", JStr (
-                x.ReadDateTime "BirthDate"
-                |> LocalDate.FromDateTime
-                |> LocalDate.as8601String
-            )
-            "memberSince", JStr (
-                x.ReadDateTime "MemberSince"
-                |> DateTime.asInstant
-                |> Instant.as8601String
-            )
-        ]
 
     let private getMember memberId =
         Database.trySingle
@@ -35,17 +18,32 @@ module GetMemberHandler =
             [
                 "id", sqlGuid (MemberId.asGuid memberId)
             ]
-            reader
+            (fun x ->
+                {|
+                    Id = x.ReadGuid "Id" |> MemberId.fromGuid
+                    Email = x.ReadString "Email" |> Email
+                    BirthDate = x.ReadDateTime "BirthDate" |> LocalDate.FromDateTime
+                    MemberSince = x.ReadDateTime "MemberSince" |> DateTime.asInstant
+                |}
+            )
 
     let handle memberId =
         eff {
             let! logger = Logger.get "GetMemberHandler"
 
-            let! json =
+            let! member' =
                 getMember memberId
                 |> Effect.someOr NotFound
 
             logger.LogInformation("Found member {MemberId}.", MemberId.asString memberId)
+
+            let json =
+                JObj [
+                    "id", JStr (member'.Id |> MemberId.asString)
+                    "email", JStr (Email.asString member'.Email)
+                    "birthDate", JStr (member'.BirthDate |> LocalDate.as8601String)
+                    "memberSince", JStr (member'.MemberSince |> Instant.as8601String)
+                ]
 
             return Content json
         }

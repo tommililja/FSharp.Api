@@ -1,6 +1,5 @@
 namespace FSharp.Api
 
-open System
 open System.Data
 open System.Data.Common
 open FSharp.Control
@@ -74,7 +73,7 @@ module Database =
 
     module Cards =
 
-        let read (x:IDataReader) =
+        let reader (x:IDataReader) =
             {
                 Token = x.ReadGuid "CardToken"
                 IssuedAt = x.ReadDateTime "CardIssuedAt" |> DateTime.asInstant
@@ -112,6 +111,15 @@ module Database =
 
     module Members =
 
+        let private reader (x:IDataReader) =
+            {
+                Id = x.ReadGuid "Id" |> MemberId.fromGuid
+                Email = x.ReadString "Email" |> Email
+                BirthDate = x.ReadDateTime "BirthDate" |> LocalDate.FromDateTime
+                MemberSince = x.ReadDateTime "MemberSince" |> DateTime.asInstant
+                Card = Cards.reader x
+            }
+
         let private select where =
             $"
                 SELECT
@@ -128,15 +136,6 @@ module Database =
                 %s{where}
             "
 
-        let private reader (x:IDataReader) =
-            {
-                Id = x.ReadGuid "Id" |> MemberId.fromGuid
-                Email = x.ReadString "Email" |> Email
-                BirthDate = x.ReadDateTime "BirthDate" |> LocalDate.FromDateTime
-                MemberSince = x.ReadDateTime "MemberSince" |> DateTime.asInstant
-                Card = Cards.read x
-            }
-
         let add member' =
             nonQuery
                 "
@@ -149,9 +148,6 @@ module Database =
                     "birthDate", sqlDateTime (member'.BirthDate.ToDateTimeUnspecified())
                     "memberSince", sqlDateTime (member'.MemberSince.ToDateTimeUtc())
                 ]
-
-        let updateCard (existingMember:Member) =
-            Cards.update existingMember.Card
 
         let tryGet memberId =
             trySingle
