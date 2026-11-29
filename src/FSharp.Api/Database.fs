@@ -12,9 +12,22 @@ module Database =
 
     let private command sql param =
         eff {
-            let! conn = SqlConnection.get ()
             let! token = CancellationToken.get ()
             let! transaction = SqlTransaction.get ()
+
+            return
+                transaction.Connection
+                |> Db.newCommand sql
+                |> Db.setParams param
+                |> Db.useDateTime2
+                |> Db.setCancellationToken token
+                |> Db.setTransaction transaction
+        }
+
+    let private query sql param =
+        eff {
+            let! conn = SqlConnection.get ()
+            let! token = CancellationToken.get ()
 
             return
                 conn
@@ -22,10 +35,9 @@ module Database =
                 |> Db.setParams param
                 |> Db.useDateTime2
                 |> Db.setCancellationToken token
-                |> Db.setSqlTransaction transaction
         }
 
-    let private exec sql param =
+    let private nonQuery sql param =
         eff {
             let! cmd = command sql param
             return! Db.Async.exec cmd
@@ -33,19 +45,19 @@ module Database =
 
     let private trySingle sql param map =
         eff {
-            let! cmd = command sql param
+            let! cmd = query sql param
             return! Db.Async.querySingle map cmd
         }
 
     let private list sql param map =
         eff {
-            let! cmd = command sql param
+            let! cmd = query sql param
             return! Db.Async.query map cmd
         }
 
-    let private stream sql param map =
+    let stream sql param map =
         eff {
-            let! dbUnit = command sql param
+            let! dbUnit = query sql param
             let token = dbUnit.CancellationToken
             let cmd = dbUnit.Command :?> DbCommand
 
@@ -60,83 +72,111 @@ module Database =
                 }
         }
 
-    module Users =
+    module Cards =
+
+        let read (x:IDataReader) =
+            {
+                Token = x.ReadGuid "CardToken"
+                IssuedAt = x.ReadDateTime "CardIssuedAt" |> DateTime.asInstant
+                ExpiresAt = x.ReadDateTime "CardExpiresAt" |> DateTime.asInstant
+                BlockedAt = x.ReadDateTimeOption "CardBlockedAt" |> Option.map DateTime.asInstant
+            }
+
+        let add memberId card =
+            nonQuery
+                "
+                    INSERT INTO Card (Token, MemberId, IssuedAt, ExpiresAt, BlockedAt)
+                    VALUES (@token, @memberId, @issuedAt, @expiresAt, @blockedAt)
+                "
+                [
+                    "token", sqlGuid card.Token
+                    "memberId", sqlGuid (MemberId.asGuid memberId)
+                    "issuedAt", sqlDateTime (card.IssuedAt.ToDateTimeUtc())
+                    "expiresAt", sqlDateTime (card.ExpiresAt.ToDateTimeUtc())
+                    "blockedAt", sqlDateTimeOrNull (card.BlockedAt |> Option.map _.ToDateTimeUtc())
+                ]
+
+        let update card =
+            nonQuery
+                "
+                    UPDATE [Card]
+                    SET ExpiresAt = @expiresAt,
+                        BlockedAt = @blockedAt
+                    WHERE Token = @token
+                "
+                [
+                    "token", sqlGuid card.Token
+                    "expiresAt", sqlDateTime (card.ExpiresAt.ToDateTimeUtc())
+                    "blockedAt", sqlDateTimeOrNull (card.BlockedAt |> Option.map _.ToDateTimeUtc())
+                ]
+
+    module Members =
+
+        let private select where =
+            $"
+                SELECT
+                    m.Id,
+                    m.Email,
+                    m.BirthDate,
+                    m.MemberSince,
+                    c.Token AS CardToken,
+                    c.IssuedAt AS CardIssuedAt,
+                    c.ExpiresAt AS CardExpiresAt,
+                    c.BlockedAt AS CardBlockedAt
+                FROM [Member] m
+                INNER JOIN Card c ON c.MemberId = m.Id
+                %s{where}
+            "
 
         let private reader (x:IDataReader) =
             {
-                Id = x.ReadGuid "Id" |> UserId.fromGuid
+                Id = x.ReadGuid "Id" |> MemberId.fromGuid
                 Email = x.ReadString "Email" |> Email
                 BirthDate = x.ReadDateTime "BirthDate" |> LocalDate.FromDateTime
-                RegisteredAt =
-                    DateTime.SpecifyKind(x.ReadDateTime "RegisteredAt", DateTimeKind.Utc)
-                    |> Instant.FromDateTimeUtc
+                MemberSince = x.ReadDateTime "MemberSince" |> DateTime.asInstant
+                Card = Cards.read x
             }
 
-        let add user =
-            exec
+        let add member' =
+            nonQuery
                 "
-                    INSERT INTO [User] (Id, Email, BirthDate, RegisteredAt)
-                    VALUES (@id, @email, @birthDate, @registeredAt)
+                    INSERT INTO [Member] (Id, Email, BirthDate, MemberSince)
+                    VALUES (@id, @email, @birthDate, @memberSince)
                 "
                 [
-                    "id", sqlGuid (UserId.asGuid user.Id)
-                    "email", sqlString (Email.asString user.Email)
-                    "birthDate", sqlDateTime (user.BirthDate.ToDateTimeUnspecified())
-                    "registeredAt", sqlDateTime (user.RegisteredAt.ToDateTimeUtc())
+                    "id", sqlGuid (MemberId.asGuid member'.Id)
+                    "email", sqlString (Email.asString member'.Email)
+                    "birthDate", sqlDateTime (member'.BirthDate.ToDateTimeUnspecified())
+                    "memberSince", sqlDateTime (member'.MemberSince.ToDateTimeUtc())
                 ]
 
-        let getList () =
-            list
-                "
-                    SELECT Id, Email, BirthDate, RegisteredAt
-                    FROM [User]
-                    ORDER BY RegisteredAt DESC, Id DESC
-                "
-                []
-                reader
+        let updateCard (existingMember:Member) =
+            Cards.update existingMember.Card
 
-        let getStream () =
-            stream
-                "
-                    SELECT Id, Email, BirthDate, RegisteredAt
-                    FROM [User]
-                    ORDER BY RegisteredAt DESC, Id DESC
-                "
-                []
-                reader
-
-        let tryGet userId =
+        let tryGet memberId =
             trySingle
-                "
-                    SELECT Id, Email, BirthDate, RegisteredAt
-                    FROM [User]
-                    WHERE [Id] = @id
-                "
+                (select "WHERE m.Id = @id")
                 [
-                    "id", sqlGuid (UserId.asGuid userId)
+                    "id", sqlGuid (MemberId.asGuid memberId)
                 ]
                 reader
 
         let tryGetByEmail email =
             trySingle
-                "
-                    SELECT Id, Email, BirthDate, RegisteredAt
-                    FROM [User]
-                    WHERE [Email] = @email
-                "
+                (select "WHERE m.Email = @email")
                 [
                     "email", sqlString (Email.asString email)
                 ]
                 reader
 
-        let tryDelete userId =
+        let tryDelete memberId =
             trySingle
                 "
-                    DELETE FROM [User]
+                    DELETE FROM [Member]
                     OUTPUT DELETED.Id
                     WHERE Id = @id
                 "
                 [
-                    "id", sqlGuid (UserId.asGuid userId)
+                    "id", sqlGuid (MemberId.asGuid memberId)
                 ]
                 ignore

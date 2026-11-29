@@ -4,32 +4,32 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="Docs\OpenApi.fs" />
-        <Compile Include="Docs\UserPaths.fs" />
+        <Compile Include="Docs\MemberPaths.fs" />
         <Compile Include="Docs\Docs.fs" />
-        <Compile Include="Types.fs" />
+        <Compile Include="AppSettings.fs" />
+        <Compile Include="Environment.fs" />
         <Compile Include="Extensions.fs" />
         <Compile Include="Web.fs" />
         <Compile Include="Domain.fs" />
         <Compile Include="Database.fs" />
         <Compile Include="Integrations\Http.fs" />
         <Compile Include="Integrations\ExampleService.fs" />
-        <Compile Include="Handlers\GetUserHandler.fs" />
-        <Compile Include="Handlers\GetUsersHandler.fs" />
-        <Compile Include="Handlers\RegisterUserHandler.fs" />
-        <Compile Include="Handlers\UnregisterUserHandler.fs" />
+        <Compile Include="Handlers\Members\GetMemberHandler.fs" />
+        <Compile Include="Handlers\Members\GetMembersHandler.fs" />
+        <Compile Include="Handlers\Members\RegisterMemberHandler.fs" />
+        <Compile Include="Handlers\Members\UnregisterMemberHandler.fs" />
         <Compile Include="Endpoints.fs" />
-        <Compile Include="AppEnv.fs" />
         <Compile Include="App.fs" />
     </ItemGroup>
     <ItemGroup>
       <PackageReference Include="Donald" Version="10.1.0" />
       <PackageReference Include="Farse" Version="1.0.0" />
       <PackageReference Include="FSharp.Control.TaskSeq" Version="1.1.1" />
-      <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+      <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
       <PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
       <PackageReference Include="NodaTime" Version="3.3.7" />
       <PackageReference Include="Orsak" Version="0.9.0" />
-      <PackageReference Include="Oxpecker" Version="2.1.1" />
+      <PackageReference Include="Oxpecker" Version="3.0.0" />
       <PackageReference Update="FSharp.Core" Version="11.0.101" />
     </ItemGroup>
 </Project>

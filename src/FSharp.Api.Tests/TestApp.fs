@@ -17,35 +17,35 @@ open RichardSzalay.MockHttp
 open Testcontainers.MsSql
 open Xunit
 
-type TestApp(factory:WebApplicationFactory<IAppEnv>, connectionString:string, client:HttpClient, httpHandlers:MockHttpMessageHandler) =
+type TestApp(factory:WebApplicationFactory<AppEnv>, connectionString:string, client:HttpClient, httpHandlers:MockHttpMessageHandler) =
     member _.HttpHandlers = httpHandlers
 
     // Api
 
-    member _.GetUser(userId) =
-        client.GetAsync($"/users/%s{Guid.asString userId}")
+    member _.GetMember(memberId) =
+        client.GetAsync($"/members/%s{Guid.asString memberId}")
 
-    member _.GetUsers() =
-        client.GetAsync("/users")
+    member _.GetMembers() =
+        client.GetAsync("/members")
 
-    member _.RegisterUser(json) =
-        client.PostAsync("/users", Json.asStringContent json)
+    member _.RegisterMember(json) =
+        client.PostAsync("/members", Json.asStringContent json)
 
-    member _.RegisterUser(body) =
-        client.PostAsync("/users", new StringContent(body, Encoding.UTF8, "application/json"))
+    member _.RegisterMember(body) =
+        client.PostAsync("/members", new StringContent(body, Encoding.UTF8, "application/json"))
 
-    member _.UnregisterUser(userId) =
-        client.DeleteAsync($"/users/%s{Guid.asString userId}")
+    member _.UnregisterMember(memberId) =
+        client.DeleteAsync($"/members/%s{Guid.asString memberId}")
 
     // Test data
 
-    member _.InsertUser(user) =
+    member _.InsertMember(member') =
         connectionString
-        |> TestData.insertUser user
+        |> TestData.insertMember member'
 
-    member _.InsertUsers(n) =
+    member _.InsertMembers(n) =
         connectionString
-        |> TestData.insertUsers n
+        |> TestData.insertMembers n
 
     interface IDisposable with
         member _.Dispose() =
@@ -118,7 +118,14 @@ module TestApp =
                         x.GetRequiredService<IConfiguration>()
                         |> AppSettings.load
 
-                    AppEnv.create newGuid getTime loggerFactory httpClientFactory cancellationToken appSettings
+                    new AppEnv {
+                        NewGuid = newGuid
+                        GetTime = getTime
+                        LoggerFactory = loggerFactory
+                        HttpClientFactory = httpClientFactory
+                        CancellationToken = cancellationToken
+                        AppSettings = appSettings
+                    }
 
                 !httpHandlers.Fallback
                     .Throw(InvalidOperationException("No matching mock handler found."))
@@ -133,7 +140,7 @@ module TestApp =
 
                 !services
                     .PostConfigure<ProblemDetailsOptions>(configureProblemDetails)
-                    .AddScoped<IAppEnv>(configureEnv)
+                    .AddScoped<AppEnv>(configureEnv)
 
             let configureAppConfiguration (config:IConfigurationBuilder) =
                 !config.AddInMemoryCollection(
@@ -145,7 +152,7 @@ module TestApp =
 
             let factory =
                 {
-                    new WebApplicationFactory<IAppEnv>() with
+                    new WebApplicationFactory<AppEnv>() with
                         member _.ConfigureWebHost(builder) =
                             !builder
                                 .ConfigureAppConfiguration(configureAppConfiguration)

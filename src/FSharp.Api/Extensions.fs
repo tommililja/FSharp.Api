@@ -5,19 +5,14 @@ open System.Data
 open System.Net.Http
 open Donald
 open Farse
+open NodaTime
 open NodaTime.Text
 open Orsak
-open Orsak.Scoped
 
 [<AutoOpen>]
 module Operators =
 
     let (!) = ignore
-
-[<AutoOpen>]
-module Builders =
-
-    let transaction = CompletableScopeCreatingEffectBuilder<SqlTransactionScope>()
 
 module Option =
 
@@ -38,12 +33,18 @@ module Guid =
 module Instant =
 
     let now () =
-        Effect.Create(fun (env:#IInstant) ->
+        Effect.Create(fun (env:#ITime) ->
             env.GetCurrentTime()
         )
 
     let as8601String =
         InstantPattern.ExtendedIso.Format
+
+module DateTime =
+
+    let asInstant (dateTime:DateTime) =
+        DateTime.SpecifyKind(dateTime, DateTimeKind.Utc)
+        |> Instant.FromDateTimeUtc
 
 module LocalDate =
 
@@ -59,14 +60,14 @@ module SqlConnection =
 
     let get () =
         Effect.Create(fun (env:#IDatabase) ->
-            env.GetSqlConnection()
+            env.GetConnection()
         )
 
 module SqlTransaction =
 
     let get () =
-        Effect.Create(fun (env:#IDatabase) ->
-            env.GetSqlTransaction()
+        Effect.Create(fun (env:#IDatabaseTransaction) ->
+            env.GetTransaction()
         )
 
 module Db =
@@ -77,11 +78,6 @@ module Db =
             if dataParam.DbType = DbType.DateTime then
                 dataParam.DbType <- DbType.DateTime2
         dbUnit
-
-    let setSqlTransaction transaction dbUnit =
-        match transaction with
-        | Some tx -> Db.setTransaction tx dbUnit
-        | None -> dbUnit
 
 module CancellationToken =
 

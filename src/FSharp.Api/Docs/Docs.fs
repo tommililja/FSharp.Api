@@ -11,8 +11,8 @@ module Docs =
         OpenApiDocument (
             Info = OpenApiInfo(Title = "F# REST API", Version = "v1", Description = "An F# REST API."),
             Servers = ResizeArray [ OpenApiServer(Url = "/") ],
-            Paths = OpenApi.paths UserPaths.paths,
-            Tags = HashSet [ OpenApiTag(Name = "Users") ]
+            Paths = OpenApi.paths MemberPaths.paths,
+            Tags = HashSet [ OpenApiTag(Name = "Members") ]
         )
 
     let json =

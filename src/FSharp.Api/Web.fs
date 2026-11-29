@@ -153,7 +153,7 @@ module Routing =
     let private resolve eff : EndpointHandler =
         fun ctx ->
             task {
-                let env = ctx.GetService<IAppEnv>()
+                let env = ctx.GetService<AppEnv>()
 
                 let! result = eff |> Effect.run env
 
@@ -176,7 +176,7 @@ module Routing =
             resolve handler ctx
         )
 
-    // Short for route + parse ctx + resolve.
+    // Short for route + parse body + resolve.
     let routeb path parser handler : Endpoint =
         route path (fun ctx ->
             task {

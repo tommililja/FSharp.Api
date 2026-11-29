@@ -8,13 +8,13 @@ module Endpoints =
 
     let list =
         [
-            subRoute "/users" [
+            subRoute "/members" [
                 GET [
-                    router "" GetUsersHandler.handle
-                    routefr "/{%O:guid}" (UserId.fromGuid >> GetUserHandler.handle)
+                    router "" GetMembersHandler.handle
+                    routefr "/{%O:guid}" (MemberId.fromGuid >> GetMemberHandler.handle)
                 ]
-                POST [ routeb "" RegisterUserRequest.parse RegisterUserHandler.handle ]
-                DELETE [ routefr "/{%O:guid}" (UserId.fromGuid >> UnregisterUserHandler.handle) ]
+                POST [ routeb "" RegisterMemberRequest.parse RegisterMemberHandler.handle ]
+                DELETE [ routefr "/{%O:guid}" (MemberId.fromGuid >> UnregisterMemberHandler.handle) ]
             ]
 
             GET [

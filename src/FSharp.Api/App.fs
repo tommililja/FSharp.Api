@@ -20,17 +20,17 @@ module App =
         .AddHttpClient()
         .AddHttpContextAccessor()
         .AddProblemDetails()
-        .AddScoped<IAppEnv>(fun x ->
-            let newGuid = Guid.NewGuid
-            let getTime = SystemClock.Instance.GetCurrentInstant
-            let loggerFactory = x.GetRequiredService<ILoggerFactory>()
-            let httpClientFactory = x.GetRequiredService<IHttpClientFactory>()
-
-            let cancellationToken =
-                x.GetRequiredService<IHttpContextAccessor>()
-                    .HttpContext.RequestAborted
-
-            AppEnv.create newGuid getTime loggerFactory httpClientFactory cancellationToken appSettings.Value
+        .AddScoped<AppEnv>(fun x ->
+            new AppEnv {
+                NewGuid = Guid.NewGuid
+                GetTime = SystemClock.Instance.GetCurrentInstant
+                LoggerFactory = x.GetRequiredService<ILoggerFactory>()
+                HttpClientFactory = x.GetRequiredService<IHttpClientFactory>()
+                CancellationToken =
+                    x.GetRequiredService<IHttpContextAccessor>()
+                        .HttpContext.RequestAborted
+                AppSettings = appSettings.Value
+            }
         )
 
     let app = builder.Build()

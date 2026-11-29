@@ -4,20 +4,24 @@ open System
 open Microsoft.Data.SqlClient
 open NodaTime
 
-type TestUser = {
+type TestMember = {
     Id: Guid
     Email: string
     BirthDate: string
-    RegisteredAt: Instant
+    MemberSince: Instant
+    CardToken: Guid
+    CardExpiresAt: Instant
 }
 
 module TestData =
 
-    let user = {
+    let member' = {
         Id = Guid.NewGuid ()
         Email = "alice@domain.com"
         BirthDate = "2000-01-01"
-        RegisteredAt = Instant.FromUtc(2026, 1, 1, 12, 0).PlusTicks(1234567L)
+        MemberSince = Instant.FromUtc(2026, 1, 1, 12, 0)
+        CardToken = Guid.NewGuid ()
+        CardExpiresAt = SystemClock.Instance.GetCurrentInstant() + Duration.FromDays(30)
     }
 
     let private execute (connectionString:string) (sql:string) =
@@ -31,49 +35,86 @@ module TestData =
             ()
         }
 
-    let userId (n:int) = $"00000000000000000000%012i{n}"
+    let private toDateTime2 (instant:Instant) =
+        instant.ToDateTimeUtc().ToString("s")
 
-    let insertUser user conn =
+    let memberId (i:int) = $"00000000000000000000%012i{i}"
+
+    let insertMember (member':TestMember) conn =
         execute conn
             $"""
-                INSERT INTO [User] (Id, Email, BirthDate, RegisteredAt)
+                INSERT INTO [Member] (Id, Email, BirthDate, MemberSince)
                 VALUES (
-                    '%s{string user.Id}',
-                    '%s{user.Email}',
-                    '%s{user.BirthDate}',
-                    '%s{user.RegisteredAt.ToDateTimeUtc().ToString("s")}'
+                    '%s{string member'.Id}',
+                    '%s{member'.Email}',
+                    '%s{member'.BirthDate}',
+                    '%s{toDateTime2 member'.MemberSince}'
+                )
+
+                INSERT INTO Card (Token, MemberId, IssuedAt, ExpiresAt)
+                VALUES (
+                    '%s{string member'.CardToken}',
+                    '%s{string member'.Id}',
+                    '%s{toDateTime2 member'.MemberSince}',
+                    '%s{toDateTime2 member'.CardExpiresAt}'
                 )
             """
 
-    let insertUsers n conn =
+    let insertMembers n conn =
         execute conn
             $"
-                INSERT INTO [User] (Id, Email, BirthDate, RegisteredAt)
+                INSERT INTO [Member] (Id, Email, BirthDate, MemberSince)
                 SELECT
                     CAST(CONCAT('00000000-0000-0000-0000-', RIGHT(CONCAT('000000000000', value), 12)) AS UNIQUEIDENTIFIER),
-                    CONCAT('user', value, '@domain.com'),
+                    CONCAT('member', value, '@domain.com'),
                     '2000-01-01',
                     '2026-01-01T00:00:00'
+                FROM GENERATE_SERIES(1, %i{n})
+
+                INSERT INTO Card (Token, MemberId, IssuedAt, ExpiresAt)
+                SELECT
+                    CAST(CONCAT('00000000-0000-0000-0001-', RIGHT(CONCAT('000000000000', value), 12)) AS UNIQUEIDENTIFIER),
+                    CAST(CONCAT('00000000-0000-0000-0000-', RIGHT(CONCAT('000000000000', value), 12)) AS UNIQUEIDENTIFIER),
+                    '2026-01-01T00:00:00',
+                    '2027-01-01T00:00:00'
                 FROM GENERATE_SERIES(1, %i{n})
             "
 
     let createTables conn =
         execute conn
             "
-                DROP TABLE IF EXISTS [User]
+                DROP TABLE IF EXISTS [Card]
+                DROP TABLE IF EXISTS [Member]
 
-                CREATE TABLE [User]
+                CREATE TABLE [Member]
                 (
                     Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
                     Email NVARCHAR(255) NOT NULL,
                     BirthDate DATE NOT NULL,
-                    RegisteredAt DATETIME2 NOT NULL,
+                    MemberSince DATETIME2(0) NOT NULL,
 
-                    INDEX UX_User_Email UNIQUE (Email),
-                    INDEX IX_User_RegisteredAt (RegisteredAt, Id)
+                    INDEX UX_Member_Email UNIQUE (Email),
+                    INDEX IX_Member_MemberSince (MemberSince, Id)
+                )
+
+                CREATE TABLE Card
+                (
+                    Token UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+                    MemberId UNIQUEIDENTIFIER NOT NULL,
+                    IssuedAt DATETIME2(0) NOT NULL,
+                    ExpiresAt DATETIME2(0) NOT NULL,
+                    BlockedAt DATETIME2(0) NULL,
+
+                    INDEX UX_Card_MemberId UNIQUE (MemberId),
+
+                    CONSTRAINT FK_Card_Member FOREIGN KEY (MemberId)
+                    REFERENCES [Member](Id) ON DELETE CASCADE
                 )
             "
 
     let resetTables conn =
         execute conn
-            "TRUNCATE TABLE [User]"
+            "
+                DELETE FROM [Member]
+                DELETE FROM [Card]
+            "

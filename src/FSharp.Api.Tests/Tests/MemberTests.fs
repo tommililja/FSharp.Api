@@ -10,73 +10,73 @@ open Xunit
 open Expecto.Flip
 open Farse
 
-module UserTests =
+module MemberTests =
 
     [<Fact>]
-    let ``POST /users should register a User and return 201 with the correct location`` () =
+    let ``POST /members should register a Member and return 201 with the correct location`` () =
         task {
-            let user = TestData.user
+            let member' = TestData.member'
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
             !app.HttpHandlers
                 .Expect(HttpMethod.Get, "/test")
-                .WithExactQueryString($"?email=%s{user.Email}")
+                .WithExactQueryString($"?email=%s{member'.Email}")
                 .Respond("application/json", """{ "data": "123" }""")
 
             let request =
                 JObj [
-                    "email", JStr user.Email
-                    "birthDate", JStr user.BirthDate
+                    "email", JStr member'.Email
+                    "birthDate", JStr member'.BirthDate
                 ]
 
-            let! register = app.RegisterUser(request)
+            let! register = app.RegisterMember(request)
             Expect.equal "Expected equal status codes" HttpStatusCode.Created register.StatusCode
 
-            let! getUser = app.GetUser(user.Id)
-            Expect.equal "Expected equal status codes" HttpStatusCode.OK getUser.StatusCode
+            let! getMember = app.GetMember(member'.Id)
+            Expect.equal "Expected equal status codes" HttpStatusCode.OK getMember.StatusCode
 
-            let! json = HttpResponseMessage.asJson getUser
+            let! json = HttpResponseMessage.asJson getMember
 
             let expected =
                 JObj [
-                    "id", JStr (Guid.asString user.Id)
-                    "email", JStr user.Email
-                    "birthDate", JStr user.BirthDate
-                    "registeredAt", JStr (Instant.as8601String user.RegisteredAt)
+                    "id", JStr (Guid.asString member'.Id)
+                    "email", JStr member'.Email
+                    "birthDate", JStr member'.BirthDate
+                    "memberSince", JStr "2026-01-01T12:00:00Z"
                 ]
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
 
-            Expect.equal "Expected equal Location headers" $"/users/%s{Guid.asString user.Id}" (string register.Headers.Location)
+            Expect.equal "Expected equal Location headers" $"/members/%s{Guid.asString member'.Id}" (string register.Headers.Location)
             Expect.equalJson expected actual
         }
 
     [<Fact>]
-    let ``POST /users should return 400 when the request is invalid`` () =
+    let ``POST /members should return 400 when the request is invalid`` () =
         task {
-            let user =
+            let member' =
                 {
-                    TestData.user with
+                    TestData.member' with
                         Email = "invalid"
                         BirthDate = "invalid"
                 }
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
             let request =
                 JObj [
-                    "email", JStr user.Email
-                    "birthDate", JStr user.BirthDate
+                    "email", JStr member'.Email
+                    "birthDate", JStr member'.BirthDate
                 ]
 
-            let! register = app.RegisterUser(request)
+            let! register = app.RegisterMember(request)
             let! json = HttpResponseMessage.asJson register
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
@@ -89,7 +89,7 @@ module UserTests =
                             "$.birthDate", JStr.array id [ "Expected 'yyyy-MM-dd' format." ]
                         ]
                     "detail", JStr "Invalid request body."
-                    "instance", JStr "/users"
+                    "instance", JStr "/members"
                     "status", JNum 400
                     "title", JStr "One or more validation errors occurred."
                     "traceId", JStr "test-trace-id"
@@ -101,16 +101,16 @@ module UserTests =
         }
 
     [<Fact>]
-    let ``POST /users should return 400 when the JSON is invalid`` () =
+    let ``POST /members should return 400 when the JSON is invalid`` () =
         task {
-            let user = TestData.user
+            let member' = TestData.member'
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
-            let! register = app.RegisterUser("""{ "email: """)
+            let! register = app.RegisterMember("""{ "email: """)
             let! json = HttpResponseMessage.asJson register
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
@@ -118,7 +118,7 @@ module UserTests =
             let expected =
                 JObj [
                     "detail", JStr "Invalid JSON."
-                    "instance", JStr "/users"
+                    "instance", JStr "/members"
                     "status", JNum 400
                     "title", JStr "Bad Request"
                     "traceId", JStr "test-trace-id"
@@ -130,32 +130,32 @@ module UserTests =
         }
 
     [<Fact>]
-    let ``POST /users should return 409 when the User is already registered`` () =
+    let ``POST /members should return 409 when the Member is already registered`` () =
         task {
-            let user = TestData.user
+            let member' = TestData.member'
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
-            do! app.InsertUser user
+            do! app.InsertMember member'
 
             let request =
                 JObj [
-                    "email", JStr user.Email
-                    "birthDate", JStr user.BirthDate
+                    "email", JStr member'.Email
+                    "birthDate", JStr member'.BirthDate
                 ]
 
-            let! register = app.RegisterUser(request)
+            let! register = app.RegisterMember(request)
             let! json = HttpResponseMessage.asJson register
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
 
             let expected =
                 JObj [
-                    "detail", JStr "User is already registered."
-                    "instance", JStr "/users"
+                    "detail", JStr "Member is already registered."
+                    "instance", JStr "/members"
                     "status", JNum 409
                     "title", JStr "Conflict"
                     "traceId", JStr "test-trace-id"
@@ -167,34 +167,34 @@ module UserTests =
         }
 
     [<Fact>]
-    let ``GET /users should return all Users`` () =
+    let ``GET /members should return all Members`` () =
         task {
-            let user = TestData.user
-            let users = 100
+            let member' = TestData.member'
+            let members = 100
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
-            do! app.InsertUsers users
+            do! app.InsertMembers members
 
-            let! getUsers = app.GetUsers()
-            Expect.equal "Expected equal status codes." HttpStatusCode.OK getUsers.StatusCode
+            let! getMembers = app.GetMembers()
+            Expect.equal "Expected equal status codes." HttpStatusCode.OK getMembers.StatusCode
 
-            let! json = HttpResponseMessage.asJson getUsers
+            let! json = HttpResponseMessage.asJson getMembers
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
 
             let expected =
-                [ 1 .. users ]
+                [ 1 .. members ]
                 |> List.rev
                 |> JObj.array (fun n ->
                     [
-                        "id", JStr (TestData.userId n)
-                        "email", JStr $"user%i{n}@domain.com"
+                        "id", JStr (TestData.memberId n)
+                        "email", JStr $"member%i{n}@domain.com"
                         "birthDate", JStr "2000-01-01"
-                        "registeredAt", JStr "2026-01-01T00:00:00Z"
+                        "memberSince", JStr "2026-01-01T00:00:00Z"
                     ]
                 )
 
@@ -202,64 +202,64 @@ module UserTests =
         }
 
     [<Fact>]
-    let ``GET /users/id should return 404 when the User is not found`` () =
+    let ``GET /members/id should return 404 when the Member is not found`` () =
         task {
-            let user = TestData.user
+            let member' = TestData.member'
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
-            let! getUser = app.GetUser(user.Id)
-            let! json = HttpResponseMessage.asJson getUser
+            let! getMember = app.GetMember(member'.Id)
+            let! json = HttpResponseMessage.asJson getMember
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
 
             let expected =
                 JObj [
                     "detail", JStr "Resource not found."
-                    "instance", JStr $"/users/%s{Guid.asString user.Id}"
+                    "instance", JStr $"/members/%s{Guid.asString member'.Id}"
                     "status", JNum 404
                     "title", JStr "Not Found"
                     "traceId", JStr "test-trace-id"
                     "type", JStr "https://tools.ietf.org/html/rfc9110#section-15.5.5"
                 ]
 
-            Expect.equal "Expected equal status codes" HttpStatusCode.NotFound getUser.StatusCode
+            Expect.equal "Expected equal status codes" HttpStatusCode.NotFound getMember.StatusCode
             Expect.equalJson expected actual
         }
 
     [<Fact>]
-    let ``DELETE /users/id should unregister the User and return 204`` () =
+    let ``DELETE /members/id should unregister the Member and return 204`` () =
         task {
-            let user = TestData.user
+            let member' = TestData.member'
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
-            do! app.InsertUser user
+            do! app.InsertMember member'
 
-            let! unregister = app.UnregisterUser(user.Id)
+            let! unregister = app.UnregisterMember(member'.Id)
             Expect.equal "Expected equal status codes" HttpStatusCode.NoContent unregister.StatusCode
 
-            let! getUser = app.GetUser(user.Id)
-            Expect.equal "Expected equal status codes" HttpStatusCode.NotFound getUser.StatusCode
+            let! getMember = app.GetMember(member'.Id)
+            Expect.equal "Expected equal status codes" HttpStatusCode.NotFound getMember.StatusCode
         }
 
     [<Fact>]
-    let ``DELETE /users/id should return 404 when the user is not found`` () =
+    let ``DELETE /members/id should return 404 when the member is not found`` () =
         task {
-            let user = TestData.user
+            let member' = TestData.member'
 
             use! app =
                 TestApp.create
-                    (GuidGen.single user.Id)
-                    (TimeGen.single user.RegisteredAt)
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
 
-            let! unregister = app.UnregisterUser(user.Id)
+            let! unregister = app.UnregisterMember(member'.Id)
             let! json = HttpResponseMessage.asJson unregister
 
             let actual = json |> Expect.wantOk "Expected valid JSON."
@@ -267,7 +267,7 @@ module UserTests =
             let expected =
                 JObj [
                     "detail", JStr "Resource not found."
-                    "instance", JStr $"/users/%s{Guid.asString user.Id}"
+                    "instance", JStr $"/members/%s{Guid.asString member'.Id}"
                     "status", JNum 404
                     "title", JStr "Not Found"
                     "traceId", JStr "test-trace-id"

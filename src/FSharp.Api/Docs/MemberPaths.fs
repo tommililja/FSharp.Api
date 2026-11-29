@@ -4,7 +4,7 @@ open System.Collections.Generic
 open System.Net.Http
 open Microsoft.OpenApi
 
-module UserPaths =
+module MemberPaths =
 
     let private guidSchema =
         OpenApiSchema(
@@ -35,12 +35,12 @@ module UserPaths =
         OpenApiSchema(
             Type = JsonSchemaType.String,
             Format = "date-time",
-            Pattern = @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$",
+            Pattern = @"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
             Description = description,
             Examples = OpenApi.examples [ "2026-01-01T12:00:00Z" ]
         )
 
-    let private userIdParam =
+    let private memberIdParam =
         OpenApiParameter(
             Name = "id",
             In = ParameterLocation.Path,
@@ -48,23 +48,23 @@ module UserPaths =
             Schema = guidSchema
         )
 
-    let private userSchema =
+    let private memberSchema =
         OpenApiSchema(
             Type = JsonSchemaType.Object,
-            Required = HashSet [ "id"; "email"; "birthDate"; "registeredAt" ],
+            Required = HashSet [ "id"; "email"; "birthDate"; "memberSince" ],
             AdditionalPropertiesAllowed = false,
             Properties = dict [
                 "id", guidSchema
                 "email", emailSchema
                 "birthDate", dateSchema "Birth date (ISO 8601, yyyy-MM-dd)"
-                "registeredAt", dateTimeSchema "Registration time (ISO 8601, UTC)"
+                "memberSince", dateTimeSchema "Registration time (ISO 8601, UTC)"
             ]
         )
 
-    let registerUser =
+    let registerMember =
         OpenApiOperation (
-            Summary = "Register user",
-            Description = "Registers a user.",
+            Summary = "Register member",
+            Description = "Registers a member.",
             RequestBody =
                 OpenApi.jsonRequest
                     (OpenApiSchema (
@@ -78,72 +78,72 @@ module UserPaths =
             Responses =
                 OpenApi.responses [
                     "201", OpenApiResponse(
-                        Description = "User registered.",
+                        Description = "Member registered.",
                         Headers = OpenApi.headers [
                             "Location", OpenApiHeader(
-                                Description = "URL of the registered user.",
+                                Description = "URL of the registered member.",
                                 Schema = OpenApiSchema(Type = JsonSchemaType.String)
                             )
                         ])
                     "400", OpenApi.validationProblemJsonResponse "Invalid request body."
-                    "409", OpenApi.problemJsonResponse "User already registered."
+                    "409", OpenApi.problemJsonResponse "Member already registered."
                 ],
-            Tags = OpenApi.tagRefs [ "Users" ]
+            Tags = OpenApi.tagRefs [ "Members" ]
         )
 
-    let getUser =
+    let getMember =
         OpenApiOperation (
-            Summary = "Get user",
-            Description = "Gets a user by id.",
+            Summary = "Get member",
+            Description = "Gets a member by id.",
             Parameters =
                 OpenApi.parameters [
-                    userIdParam
+                    memberIdParam
                 ],
             Responses =
                 OpenApi.responses [
-                    "200", OpenApi.jsonResponse "The user." userSchema
-                    "404", OpenApi.problemJsonResponse "User not found."
+                    "200", OpenApi.jsonResponse "The member." memberSchema
+                    "404", OpenApi.problemJsonResponse "Member not found."
                 ],
-            Tags = OpenApi.tagRefs [ "Users" ]
+            Tags = OpenApi.tagRefs [ "Members" ]
         )
 
-    let getUsers =
+    let getMembers =
         OpenApiOperation(
-            Summary = "Get users",
-            Description = "Gets all users.",
+            Summary = "Get members",
+            Description = "Gets all members.",
             Responses =
                 OpenApi.responses [
                     "200",
-                        OpenApi.jsonResponse "All users."
-                            (OpenApiSchema(Type = JsonSchemaType.Array, Items = userSchema))
+                        OpenApi.jsonResponse "All members."
+                            (OpenApiSchema(Type = JsonSchemaType.Array, Items = memberSchema))
                 ],
-            Tags = OpenApi.tagRefs [ "Users" ]
+            Tags = OpenApi.tagRefs [ "Members" ]
         )
 
-    let unregisterUser =
+    let unregisterMember =
         OpenApiOperation (
-            Summary = "Unregister user",
-            Description = "Unregisters a user by id.",
+            Summary = "Unregister member",
+            Description = "Unregisters a member by id.",
             Parameters =
                 OpenApi.parameters [
-                    userIdParam
+                    memberIdParam
                 ],
             Responses =
                 OpenApi.responses [
-                    "204", OpenApiResponse(Description = "User unregistered.")
-                    "404", OpenApi.problemJsonResponse "User not found."
+                    "204", OpenApiResponse(Description = "Member unregistered.")
+                    "404", OpenApi.problemJsonResponse "Member not found."
                 ],
-            Tags = OpenApi.tagRefs [ "Users" ]
+            Tags = OpenApi.tagRefs [ "Members" ]
         )
 
     let paths =
         [
-            "/users", OpenApi.pathItem [
-                HttpMethod.Get, getUsers
-                HttpMethod.Post, registerUser
+            "/members", OpenApi.pathItem [
+                HttpMethod.Get, getMembers
+                HttpMethod.Post, registerMember
             ]
-            "/users/{id}", OpenApi.pathItem [
-                HttpMethod.Get, getUser
-                HttpMethod.Delete, unregisterUser
+            "/members/{id}", OpenApi.pathItem [
+                HttpMethod.Get, getMember
+                HttpMethod.Delete, unregisterMember
             ]
         ]
