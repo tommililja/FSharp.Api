@@ -39,10 +39,10 @@ module GetMemberHandler =
 
             let json =
                 JObj [
-                    "id", JStr (member'.Id |> MemberId.asString)
+                    "id", JStr (MemberId.asString member'.Id)
                     "email", JStr (Email.asString member'.Email)
-                    "birthDate", JStr (member'.BirthDate |> LocalDate.as8601String)
-                    "memberSince", JStr (member'.MemberSince |> Instant.as8601String)
+                    "birthDate", JStr (LocalDate.as8601String member'.BirthDate)
+                    "memberSince", JStr (Instant.as8601String member'.MemberSince)
                 ]
 
             return Content json
