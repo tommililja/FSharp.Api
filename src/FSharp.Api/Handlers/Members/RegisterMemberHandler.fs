@@ -47,9 +47,10 @@ module RegisterMemberHandler =
                 |> Effect.changeError (ignore >> InternalServerError)
 
             let! member' =
-                Member.register
-                    request.Email
-                    request.BirthDate
+                Member.register request.Email request.BirthDate
+                |> Effect.changeError (function
+                    | TooYoung age -> UnprocessableContent $"Members must be at least %i{age} years old."
+                )
 
             do! commit member'
 

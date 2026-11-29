@@ -123,12 +123,26 @@ module Card =
             | Blocked _ -> return! Error CardBlocked
             | Active | Expired _ -> return { card with ExpiresAt = now + validity }
         }
+type RegistrationError =
+    | TooYoung of minimumAge:int
 
 module Member =
+
+    [<Literal>]
+    let MinimumAge = 13
+
+    let private ageAt now birthDate =
+        now
+        |> Instant.asLocalDate
+        |> LocalDate.yearsBetween birthDate
 
     let register email birthDate =
         eff {
             let! now = Instant.now ()
+
+            if ageAt now birthDate < MinimumAge then
+                do! Error (TooYoung MinimumAge)
+
             let! memberId = Guid.create ()
             let! card = Card.issue now
 

@@ -167,6 +167,50 @@ module MemberTests =
         }
 
     [<Fact>]
+    let ``POST /members should return 422 when the Member is too young`` () =
+        task {
+            let member' =
+                {
+                    TestData.member'
+                        with BirthDate = "2020-01-01"
+                }
+
+            use! app =
+                TestApp.create
+                    (GuidGen.single member'.Id)
+                    (TimeGen.single member'.MemberSince)
+
+            !app.HttpHandlers
+                .Expect(HttpMethod.Get, "/test")
+                .WithExactQueryString($"?email=%s{member'.Email}")
+                .Respond("application/json", """{ "data": "123" }""")
+
+            let request =
+                JObj [
+                    "email", JStr member'.Email
+                    "birthDate", JStr member'.BirthDate
+                ]
+
+            let! register = app.RegisterMember(request)
+            let! json = HttpResponseMessage.asJson register
+
+            let actual = json |> Expect.wantOk "Expected valid JSON."
+
+            let expected =
+                JObj [
+                    "detail", JStr "Members must be at least 13 years old."
+                    "instance", JStr "/members"
+                    "status", JNum 422
+                    "title", JStr "Unprocessable Entity"
+                    "traceId", JStr "test-trace-id"
+                    "type", JStr "https://tools.ietf.org/html/rfc4918#section-11.2"
+                ]
+
+            Expect.equal "Expected equal status codes" HttpStatusCode.UnprocessableContent register.StatusCode
+            Expect.equalJson expected actual
+        }
+
+    [<Fact>]
     let ``GET /members should return all Members`` () =
         task {
             let member' = TestData.member'

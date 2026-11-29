@@ -87,6 +87,7 @@ module MemberPaths =
                         ])
                     "400", OpenApi.validationProblemJsonResponse "Invalid request body."
                     "409", OpenApi.problemJsonResponse "Member already registered."
+                    "422", OpenApi.problemJsonResponse "Member is too young."
                 ],
             Tags = OpenApi.tagRefs [ "Members" ]
         )

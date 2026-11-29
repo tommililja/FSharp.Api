@@ -120,6 +120,7 @@ type ApiError =
     | NotFound
     | BadRequest of detail:string * ParseError list
     | Conflict of detail:string
+    | UnprocessableContent of detail:string
     | InternalServerError of unit
 
 module ApiResponse =
@@ -146,6 +147,7 @@ module ApiError =
             | [] -> problem 400 detail
             | items -> validationProblem detail items
         | Conflict detail -> problem 409 detail
+        | UnprocessableContent detail -> problem 422 detail
         | InternalServerError () -> problem 500 "An unexpected error occurred."
 
 module Routing =

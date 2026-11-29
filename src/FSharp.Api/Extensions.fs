@@ -32,11 +32,16 @@ module Guid =
 
 module Instant =
 
+    let private timeZone = DateTimeZoneProviders.Tzdb["Europe/Stockholm"]
+
     let now () =
         Effect.Create(fun (env:#ITime) ->
             env.GetCurrentTime().ToUnixTimeSeconds()
             |> Instant.FromUnixTimeSeconds
         )
+
+    let asLocalDate (instant:Instant) =
+        instant.InZone(timeZone).Date
 
     let as8601String =
         InstantPattern.ExtendedIso.Format
@@ -53,6 +58,9 @@ module LocalDate =
         match LocalDatePattern.Iso.Parse(str) with
         | result when result.Success -> Ok result.Value
         | _ -> Error "Expected 'yyyy-MM-dd' format."
+
+    let yearsBetween (x:LocalDate) (y:LocalDate) =
+        Period.Between(x, y, PeriodUnits.Years).Years
 
     let as8601String x =
         LocalDatePattern.Iso.Format(x)
