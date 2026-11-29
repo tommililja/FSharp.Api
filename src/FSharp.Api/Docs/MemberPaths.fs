@@ -26,7 +26,7 @@ module MemberPaths =
         OpenApiSchema(
             Type = JsonSchemaType.String,
             Format = "date",
-            Pattern = @"^\d{4}-\d{2}-\d{2}$",
+            Pattern = @"^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
             Description = description,
             Examples = OpenApi.examples [ "2026-01-01" ]
         )

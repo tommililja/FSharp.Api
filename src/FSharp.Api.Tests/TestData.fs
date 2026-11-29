@@ -19,7 +19,7 @@ module TestData =
         Id = Guid.NewGuid ()
         Email = "alice@domain.com"
         BirthDate = "2000-01-01"
-        MemberSince = Instant.FromUtc(2026, 1, 1, 12, 0)
+        MemberSince = Instant.FromUtc(2026, 1, 1, 12, 0).PlusTicks(1234567L)
         CardToken = Guid.NewGuid ()
         CardExpiresAt = SystemClock.Instance.GetCurrentInstant() + Duration.FromDays(30)
     }

@@ -34,7 +34,8 @@ module Instant =
 
     let now () =
         Effect.Create(fun (env:#ITime) ->
-            env.GetCurrentTime()
+            env.GetCurrentTime().ToUnixTimeSeconds()
+            |> Instant.FromUnixTimeSeconds
         )
 
     let as8601String =
