@@ -12,7 +12,7 @@ module GetMemberHandler =
         Database.trySingle
             "
                 SELECT Id, Email, BirthDate, MemberSince
-                FROM [Member]
+                FROM Member
                 WHERE Id = @id
             "
             [

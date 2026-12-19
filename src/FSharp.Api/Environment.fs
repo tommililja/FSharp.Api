@@ -4,7 +4,7 @@ open System
 open System.Net.Http
 open System.Threading
 open System.Threading.Tasks
-open Microsoft.Data.SqlClient
+open Npgsql
 open Microsoft.Extensions.Logging
 open NodaTime
 open Orsak.Scoped
@@ -16,10 +16,10 @@ type ITime =
     abstract GetCurrentTime: unit -> Instant
 
 type IDatabase =
-    abstract GetConnection: unit -> Task<SqlConnection>
+    abstract GetConnection: unit -> Task<NpgsqlConnection>
 
 type IDatabaseTransaction =
-    abstract GetTransaction: unit -> SqlTransaction
+    abstract GetTransaction: unit -> NpgsqlTransaction
 
 type ICancellationToken =
     abstract GetCancellationToken: unit -> CancellationToken
@@ -40,7 +40,7 @@ type Params = {
     AppSettings: AppSettings
 }
 
-type SqlTransactionScope(transaction:SqlTransaction) =
+type SqlTransactionScope(transaction:NpgsqlTransaction) =
     member _.Transaction = transaction
 
     interface CompletableScope with
@@ -93,7 +93,7 @@ type TransactionEnv(param, scope:SqlTransactionScope) =
 type AppEnv(param) =
     inherit EnvBase(param)
 
-    let connection = new SqlConnection(param.AppSettings.ConnectionString)
+    let connection = new NpgsqlConnection(param.AppSettings.ConnectionString)
 
     let opened =
         lazy (
@@ -112,7 +112,7 @@ type AppEnv(param) =
                 task {
                     let! conn = opened.Force()
                     let! transaction = conn.BeginTransactionAsync(param.CancellationToken)
-                    return SqlTransactionScope(transaction :?> SqlTransaction)
+                    return SqlTransactionScope(transaction)
                 }
             )
 

@@ -18,7 +18,7 @@ module Database =
                 transaction.Connection
                 |> Db.newCommand sql
                 |> Db.setParams param
-                |> Db.useDateTime2
+                |> Db.usePostgresTypes
                 |> Db.setCancellationToken token
                 |> Db.setTransaction transaction
         }
@@ -32,7 +32,6 @@ module Database =
                 conn
                 |> Db.newCommand sql
                 |> Db.setParams param
-                |> Db.useDateTime2
                 |> Db.setCancellationToken token
         }
 
@@ -98,7 +97,7 @@ module Database =
         let update card =
             nonQuery
                 "
-                    UPDATE [Card]
+                    UPDATE Card
                     SET ExpiresAt = @expiresAt,
                         BlockedAt = @blockedAt
                     WHERE Token = @token
@@ -131,7 +130,7 @@ module Database =
                     c.IssuedAt AS CardIssuedAt,
                     c.ExpiresAt AS CardExpiresAt,
                     c.BlockedAt AS CardBlockedAt
-                FROM [Member] m
+                FROM Member m
                 INNER JOIN Card c ON c.MemberId = m.Id
                 %s{where}
             "
@@ -139,7 +138,7 @@ module Database =
         let add member' =
             nonQuery
                 "
-                    INSERT INTO [Member] (Id, Email, BirthDate, MemberSince)
+                    INSERT INTO Member (Id, Email, BirthDate, MemberSince)
                     VALUES (@id, @email, @birthDate, @memberSince)
                 "
                 [
@@ -168,9 +167,9 @@ module Database =
         let tryDelete memberId =
             trySingle
                 "
-                    DELETE FROM [Member]
-                    OUTPUT DELETED.Id
+                    DELETE FROM Member
                     WHERE Id = @id
+                    RETURNING Id
                 "
                 [
                     "id", sqlGuid (MemberId.asGuid memberId)

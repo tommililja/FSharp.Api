@@ -12,7 +12,7 @@ module GetMembersHandler =
         Database.stream
             "
                 SELECT Id, Email, BirthDate, MemberSince
-                FROM [Member]
+                FROM Member
                 ORDER BY MemberSince DESC, Id DESC
             "
             []

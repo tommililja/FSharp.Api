@@ -14,7 +14,7 @@ open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Logging
 open RichardSzalay.MockHttp
-open Testcontainers.MsSql
+open Testcontainers.PostgreSql
 open Xunit
 
 type TestApp(factory:WebApplicationFactory<AppEnv>, connectionString:string, client:HttpClient, httpHandlers:MockHttpMessageHandler) =
@@ -57,7 +57,7 @@ type TestApp(factory:WebApplicationFactory<AppEnv>, connectionString:string, cli
 module TestApp =
 
     let private container =
-        MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest")
+        PostgreSqlBuilder("postgres:19")
             .WithReuse(true)
             .WithLabel("reuse-id", "fsharp-api-tests")
             .Build()
