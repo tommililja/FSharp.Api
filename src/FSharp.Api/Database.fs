@@ -1,83 +1,83 @@
 namespace FSharp.Api
 
 open System.Data
-open System.Data.Common
 open FSharp.Control
-open Donald
 open NodaTime
+open Npgsql
+open Npgsql.FSharp
 open Orsak
 
 module Database =
+    open type Sql
 
-    let private command sql param =
-        eff {
-            let! token = CancellationToken.get ()
-            let! transaction = SqlTransaction.get ()
-
-            return
-                transaction.Connection
-                |> Db.newCommand sql
-                |> Db.setParams param
-                |> Db.usePostgresTypes
-                |> Db.setCancellationToken token
-                |> Db.setTransaction transaction
-        }
-
-    let private query sql param =
+    let private props sql param =
         eff {
             let! conn = SqlConnection.get ()
             let! token = CancellationToken.get ()
-
             return
                 conn
-                |> Db.newCommand sql
-                |> Db.setParams param
-                |> Db.setCancellationToken token
+                |> Sql.existingConnection
+                |> Sql.query sql
+                |> Sql.parameters param
+                |> Sql.cancellationToken token
         }
 
     let private nonQuery sql param =
         eff {
-            let! cmd = command sql param
-            return! Db.Async.exec cmd
+            let! transaction = SqlTransaction.get ()
+            let! token = CancellationToken.get ()
+
+            let props =
+                transaction.Connection
+                |> Sql.existingConnection
+                |> Sql.query sql
+                |> Sql.parameters param
+                |> Sql.cancellationToken token
+
+            do!
+                Sql.executeNonQueryAsync props
+                |> Task.map ignore
         }
 
     let trySingle sql param map =
         eff {
-            let! cmd = query sql param
-            return! Db.Async.querySingle map cmd
+            let! props = props sql param
+            let! rows = Sql.executeAsync map props
+            return List.tryHead rows
         }
 
     let list sql param map =
         eff {
-            let! cmd = query sql param
-            return! Db.Async.query map cmd
+            let! props = props sql param
+            return! Sql.executeAsync map props
         }
 
-    let stream sql param map =
+    let stream sql map =
         eff {
-            let! dbUnit = query sql param
-            let token = dbUnit.CancellationToken
-            let cmd = dbUnit.Command :?> DbCommand
+            let! conn = SqlConnection.get ()
+            let! token = CancellationToken.get ()
 
+            let cmd = new NpgsqlCommand(sql, conn)
             let! reader = cmd.ExecuteReaderAsync(CommandBehavior.SequentialAccess, token)
 
             return
                 taskSeq {
                     use _ = cmd
                     use reader = reader
+                    let row = RowReader(reader)
                     while! reader.ReadAsync(token) do
-                        yield map (reader :> IDataReader)
+                        yield map row
                 }
         }
 
     module Cards =
 
-        let reader (x:IDataReader) =
+        let reader (x:RowReader) =
             {
-                Token = x.ReadGuid "CardToken"
-                IssuedAt = x.ReadDateTime "CardIssuedAt" |> DateTime.asInstant
-                ExpiresAt = x.ReadDateTime "CardExpiresAt" |> DateTime.asInstant
-                BlockedAt = x.ReadDateTimeOption "CardBlockedAt" |> Option.map DateTime.asInstant
+                Token = x.uuid "cardtoken"
+                IssuedAt = x.dateTime "cardissuedat" |> DateTime.asInstant
+                ExpiresAt = x.dateTime "cardexpiresat" |> DateTime.asInstant
+                BlockedAt = x.dateTimeOrNone "cardblockedat" |> Option.map DateTime.asInstant
             }
 
         let add memberId card =
@@ -87,11 +87,11 @@ module Database =
                     VALUES (@token, @memberId, @issuedAt, @expiresAt, @blockedAt)
                 "
                 [
-                    "token", sqlGuid card.Token
-                    "memberId", sqlGuid (MemberId.asGuid memberId)
-                    "issuedAt", sqlDateTime (card.IssuedAt.ToDateTimeUtc())
-                    "expiresAt", sqlDateTime (card.ExpiresAt.ToDateTimeUtc())
-                    "blockedAt", sqlDateTimeOrNull (card.BlockedAt |> Option.map _.ToDateTimeUtc())
+                    "Token", uuid card.Token
+                    "MemberId", uuid (MemberId.asGuid memberId)
+                    "IssuedAt", timestamptz (card.IssuedAt.ToDateTimeUtc())
+                    "ExpiresAt", timestamptz (card.ExpiresAt.ToDateTimeUtc())
+                    "BlockedAt", timestamptzOrNone (card.BlockedAt |> Option.map _.ToDateTimeUtc())
                 ]
 
         let update card =
@@ -103,19 +103,19 @@ module Database =
                     WHERE Token = @token
                 "
                 [
-                    "token", sqlGuid card.Token
-                    "expiresAt", sqlDateTime (card.ExpiresAt.ToDateTimeUtc())
-                    "blockedAt", sqlDateTimeOrNull (card.BlockedAt |> Option.map _.ToDateTimeUtc())
+                    "Token", uuid card.Token
+                    "ExpiresAt", timestamptz (card.ExpiresAt.ToDateTimeUtc())
+                    "BlockedAt", timestamptzOrNone (card.BlockedAt |> Option.map _.ToDateTimeUtc())
                 ]
 
     module Members =
 
-        let private reader (x:IDataReader) =
+        let private reader (x:RowReader) =
             {
-                Id = x.ReadGuid "Id" |> MemberId.fromGuid
-                Email = x.ReadString "Email" |> Email
-                BirthDate = x.ReadDateTime "BirthDate" |> LocalDate.FromDateTime
-                MemberSince = x.ReadDateTime "MemberSince" |> DateTime.asInstant
+                Id = x.uuid "id" |> MemberId.fromGuid
+                Email = x.string "email" |> Email
+                BirthDate = x.dateTime "birthdate" |> LocalDate.FromDateTime
+                MemberSince = x.dateTime "membersince" |> DateTime.asInstant
                 Card = Cards.reader x
             }
 
@@ -142,17 +142,17 @@ module Database =
                     VALUES (@id, @email, @birthDate, @memberSince)
                 "
                 [
-                    "id", sqlGuid (MemberId.asGuid member'.Id)
-                    "email", sqlString (Email.asString member'.Email)
-                    "birthDate", sqlDateTime (member'.BirthDate.ToDateTimeUnspecified())
-                    "memberSince", sqlDateTime (member'.MemberSince.ToDateTimeUtc())
+                    "Id", uuid (MemberId.asGuid member'.Id)
+                    "Email", string (Email.asString member'.Email)
+                    "BirthDate", date (member'.BirthDate.ToDateTimeUnspecified())
+                    "MemberSince", timestamptz (member'.MemberSince.ToDateTimeUtc())
                 ]
 
         let tryGet memberId =
             trySingle
                 (select "WHERE m.Id = @id")
                 [
-                    "id", sqlGuid (MemberId.asGuid memberId)
+                    "Id", uuid (MemberId.asGuid memberId)
                 ]
                 reader
 
@@ -160,7 +160,7 @@ module Database =
             trySingle
                 (select "WHERE m.Email = @email")
                 [
-                    "email", sqlString (Email.asString email)
+                    "Email", string (Email.asString email)
                 ]
                 reader
 
@@ -172,6 +172,6 @@ module Database =
                     RETURNING Id
                 "
                 [
-                    "id", sqlGuid (MemberId.asGuid memberId)
+                    "Id", uuid (MemberId.asGuid memberId)
                 ]
                 ignore

@@ -1,6 +1,6 @@
 namespace FSharp.Api
 
-open Donald
+open Npgsql.FSharp
 open FSharp.Control
 open Farse
 open NodaTime
@@ -15,13 +15,12 @@ module GetMembersHandler =
                 FROM Member
                 ORDER BY MemberSince DESC, Id DESC
             "
-            []
             (fun x ->
                 {|
-                    Id = x.ReadGuid "Id" |> MemberId.fromGuid
-                    Email = x.ReadString "Email" |> Email
-                    BirthDate = x.ReadDateTime "BirthDate" |> LocalDate.FromDateTime
-                    MemberSince = x.ReadDateTime "MemberSince" |> DateTime.asInstant
+                    Id = x.uuid "id" |> MemberId.fromGuid
+                    Email = x.string "email" |> Email
+                    BirthDate = x.dateTime "birthdate" |> LocalDate.FromDateTime
+                    MemberSince = x.dateTime "membersince" |> DateTime.asInstant
                 |}
             )
 

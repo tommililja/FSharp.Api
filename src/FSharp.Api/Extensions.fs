@@ -2,12 +2,9 @@ namespace FSharp.Api
 
 open System
 open System.Net.Http
-open Donald
 open Farse
 open NodaTime
 open NodaTime.Text
-open Npgsql
-open NpgsqlTypes
 open Orsak
 
 [<AutoOpen>]
@@ -79,17 +76,6 @@ module SqlTransaction =
         Effect.Create(fun (env:#IDatabaseTransaction) ->
             env.GetTransaction()
         )
-
-module Db =
-
-    let usePostgresTypes (dbUnit:DbUnit) =
-        for param in dbUnit.Command.Parameters do
-            let param = param :?> NpgsqlParameter
-            match param.Value with
-            | :? DateTime as dateTime when dateTime.Kind = DateTimeKind.Utc -> param.NpgsqlDbType <- NpgsqlDbType.TimestampTz
-            | :? DateTime -> param.NpgsqlDbType <- NpgsqlDbType.Date
-            | _ -> ()
-        dbUnit
 
 module CancellationToken =
 
