@@ -29,7 +29,7 @@ module GetMemberHandler =
         eff {
             let! logger = Logger.get "GetMemberHandler"
 
-            let! member' =
+            let! membr =
                 getMember memberId
                 |> Effect.someOr NotFound
 
@@ -37,10 +37,10 @@ module GetMemberHandler =
 
             let json =
                 JObj [
-                    "id", JStr (MemberId.asString member'.Id)
-                    "email", JStr (Email.asString member'.Email)
-                    "birthDate", JStr (LocalDate.as8601String member'.BirthDate)
-                    "memberSince", JStr (Instant.as8601String member'.MemberSince)
+                    "id", JStr (MemberId.asString membr.Id)
+                    "email", JStr (Email.asString membr.Email)
+                    "birthDate", JStr (LocalDate.as8601String membr.BirthDate)
+                    "memberSince", JStr (Instant.as8601String membr.MemberSince)
                 ]
 
             return Content json

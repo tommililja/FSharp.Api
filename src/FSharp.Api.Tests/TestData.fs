@@ -15,7 +15,7 @@ type TestMember = {
 
 module TestData =
 
-    let member' = {
+    let membr = {
         Id = Guid.NewGuid ()
         Email = "alice@domain.com"
         BirthDate = "2000-01-01"
@@ -40,23 +40,23 @@ module TestData =
 
     let memberId (i:int) = $"00000000000000000000%012i{i}"
 
-    let insertMember (member':TestMember) conn =
+    let insertMember (membr:TestMember) conn =
         execute conn
             $"""
                 INSERT INTO Member (Id, Email, BirthDate, MemberSince)
                 VALUES (
-                    '%s{string member'.Id}',
-                    '%s{member'.Email}',
-                    '%s{member'.BirthDate}',
-                    '%s{toUtcString member'.MemberSince}'
+                    '%s{string membr .Id}',
+                    '%s{membr.Email}',
+                    '%s{membr.BirthDate}',
+                    '%s{toUtcString membr .MemberSince}'
                 );
 
                 INSERT INTO Card (Token, MemberId, IssuedAt, ExpiresAt)
                 VALUES (
-                    '%s{string member'.CardToken}',
-                    '%s{string member'.Id}',
-                    '%s{toUtcString member'.MemberSince}',
-                    '%s{toUtcString member'.CardExpiresAt}'
+                    '%s{string membr .CardToken}',
+                    '%s{string membr.Id}',
+                    '%s{toUtcString membr .MemberSince}',
+                    '%s{toUtcString membr.CardExpiresAt}'
                 )
             """
 

@@ -26,10 +26,10 @@ module RegisterMemberRequest =
 
 module RegisterMemberHandler =
 
-    let private commit member' =
+    let private commit membr =
         transaction {
-            do! Database.Members.add member'
-            do! Database.Cards.add member'.Id member'.Card
+            do! Database.Members.add membr
+            do! Database.Cards.add membr.Id membr.Card
         }
 
     let handle request =
@@ -41,7 +41,7 @@ module RegisterMemberHandler =
                 |> Database.Members.tryGetByEmail
                 |> Effect.noneOr (Conflict "Member is already registered.")
 
-            let! member' =
+            let! membr =
                 Member.register request.Email request.BirthDate
                 |> Effect.changeError (function
                     | TooYoung age -> UnprocessableContent $"Members must be at least %i{age} years old."
@@ -52,9 +52,9 @@ module RegisterMemberHandler =
                 |> ExampleService.getData
                 |> Effect.changeError (ignore >> InternalServerError)
 
-            do! commit member'
+            do! commit membr
 
-            logger.LogInformation("Registered member {MemberId}.", MemberId.asString member'.Id)
+            logger.LogInformation("Registered member {MemberId}.", MemberId.asString membr.Id)
 
-            return CreatedAt $"/members/%s{MemberId.asString member'.Id}"
+            return CreatedAt $"/members/%s{MemberId.asString membr.Id}"
         }

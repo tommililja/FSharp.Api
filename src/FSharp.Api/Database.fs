@@ -194,17 +194,17 @@ module Database =
                 %s{where}
             "
 
-        let add m =
+        let add membr =
             nonQuery
                 "
                     INSERT INTO Member (Id, Email, BirthDate, MemberSince)
                     VALUES (@id, @email, @birthDate, @memberSince)
                 "
                 [
-                    "Id", Param.memberId m.Id
-                    "Email", Param.email m.Email
-                    "BirthDate", Param.localDate m.BirthDate
-                    "MemberSince", Param.instant m.MemberSince
+                    "Id", Param.memberId membr.Id
+                    "Email", Param.email membr.Email
+                    "BirthDate", Param.localDate membr.BirthDate
+                    "MemberSince", Param.instant membr.MemberSince
                 ]
 
         let tryGet memberId =

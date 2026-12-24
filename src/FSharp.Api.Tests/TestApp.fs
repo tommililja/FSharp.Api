@@ -40,9 +40,9 @@ type TestApp(factory:WebApplicationFactory<AppEnv>, connectionString:string, cli
 
     // Test data
 
-    member _.InsertMember(member') =
+    member _.InsertMember(membr) =
         connectionString
-        |> TestData.insertMember member'
+        |> TestData.insertMember membr
 
     member _.InsertMembers(n) =
         connectionString
