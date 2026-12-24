@@ -12,6 +12,8 @@ module Operators =
 
     let (!) = ignore
 
+    let (>>>) f g x y = g (f x y)
+
 module Option =
 
     let asResult e = function

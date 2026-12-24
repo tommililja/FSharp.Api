@@ -15,10 +15,10 @@ module GetMembersHandler =
             "
             (fun x ->
                 {|
-                    Id = x.uuid "id" |> MemberId.fromGuid
-                    Email = x.string "email" |> Email
-                    BirthDate = x.localDate "birthdate"
-                    MemberSince = x.instant "membersince"
+                    Id = Column.memberId "id" x
+                    Email = Column.email "email" x
+                    BirthDate = Column.localDate "birthdate" x
+                    MemberSince = Column.instant "membersince" x
                 |}
             )
 

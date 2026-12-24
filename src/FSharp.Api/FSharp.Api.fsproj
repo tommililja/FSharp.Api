@@ -9,7 +9,6 @@
         <Compile Include="AppSettings.fs" />
         <Compile Include="Environment.fs" />
         <Compile Include="Common.fs" />
-        <Compile Include="Extensions.fs" />
         <Compile Include="Web.fs" />
         <Compile Include="Domain.fs" />
         <Compile Include="Database.fs" />

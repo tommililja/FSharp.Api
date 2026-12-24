@@ -2,12 +2,71 @@ namespace FSharp.Api
 
 open System.Data
 open FSharp.Control
+open NodaTime
 open Npgsql
 open Npgsql.FSharp
+open NpgsqlTypes
 open Orsak
 
+module Param =
+
+    let guid = Sql.uuid
+
+    let string = Sql.string
+
+    let localDate (date:LocalDate) =
+        let param = NpgsqlParameter<LocalDate>(
+            NpgsqlDbType = NpgsqlDbType.Date,
+            TypedValue = date
+        )
+        SqlValue.Parameter(param)
+
+    let instant (instant:Instant) =
+        let param = NpgsqlParameter<Instant>(
+            NpgsqlDbType = NpgsqlDbType.TimestampTz,
+            TypedValue = instant
+        )
+        SqlValue.Parameter(param)
+
+    let instantOrNone (value:Instant option) =
+        match value with
+        | Some x -> instant x
+        | None -> Sql.dbnull
+
+    // Domain
+
+    let aggregateId = AggregateId.asGuid >> guid
+
+    let memberId (MemberId id) = aggregateId id
+
+    let email = Email.asString >> string
+
+module Column =
+
+    let guid column (row:RowReader) =
+        row.uuid(column)
+
+    let string column (row:RowReader) =
+        row.string(column)
+
+    let localDate column (row:RowReader) =
+        row.fieldValue<LocalDate>(column)
+
+    let instant column (row:RowReader) =
+        row.fieldValue<Instant>(column)
+
+    let instantOrNone column (row:RowReader) =
+        row.fieldValueOrNone<Instant>(column)
+
+    // Domain
+
+    let aggregateId = guid >>> AggregateId
+
+    let memberId = aggregateId >>> MemberId
+
+    let email = string >>> Email
+
 module Database =
-    open type Sql
 
     let private props sql param =
         eff {
@@ -23,7 +82,7 @@ module Database =
 
     let private nonQuery sql param =
         eff {
-            let! transaction = SqlTransaction.get ()
+            let! transaction = DbTransaction.get ()
             let! token = CancellationToken.get ()
 
             let props =
@@ -74,10 +133,10 @@ module Database =
 
         let reader (x:RowReader) =
             {
-                Token = x.uuid "cardtoken"
-                IssuedAt = x.instant "cardissuedat"
-                ExpiresAt = x.instant "cardexpiresat"
-                BlockedAt = x.instantOrNone "cardblockedat"
+                Token = Column.guid "cardtoken" x
+                IssuedAt = Column.instant "cardissuedat" x
+                ExpiresAt = Column.instant "cardexpiresat" x
+                BlockedAt = Column.instantOrNone "cardblockedat" x
             }
 
         let add memberId card =
@@ -87,11 +146,11 @@ module Database =
                     VALUES (@token, @memberId, @issuedAt, @expiresAt, @blockedAt)
                 "
                 [
-                    "Token", uuid card.Token
-                    "MemberId", uuid (MemberId.asGuid memberId)
-                    "IssuedAt", timestamptz card.IssuedAt
-                    "ExpiresAt", timestamptz card.ExpiresAt
-                    "BlockedAt", timestamptzOrNone card.BlockedAt
+                    "Token", Param.guid card.Token
+                    "MemberId", Param.memberId memberId
+                    "IssuedAt", Param.instant card.IssuedAt
+                    "ExpiresAt", Param.instant card.ExpiresAt
+                    "BlockedAt", Param.instantOrNone card.BlockedAt
                 ]
 
         let update card =
@@ -103,19 +162,19 @@ module Database =
                     WHERE Token = @token
                 "
                 [
-                    "Token", uuid card.Token
-                    "ExpiresAt", timestamptz card.ExpiresAt
-                    "BlockedAt", timestamptzOrNone card.BlockedAt
+                    "Token", Param.guid card.Token
+                    "ExpiresAt", Param.instant card.ExpiresAt
+                    "BlockedAt", Param.instantOrNone card.BlockedAt
                 ]
 
     module Members =
 
         let private reader (x:RowReader) =
             {
-                Id = x.uuid "id" |> MemberId.fromGuid
-                Email = x.string "email" |> Email
-                BirthDate = x.localDate "birthdate"
-                MemberSince = x.instant "membersince"
+                Id = Column.memberId "id" x
+                Email = Column.email "email" x
+                BirthDate = Column.localDate "birthdate" x
+                MemberSince = Column.instant "membersince" x
                 Card = Cards.reader x
             }
 
@@ -135,24 +194,24 @@ module Database =
                 %s{where}
             "
 
-        let add member' =
+        let add m =
             nonQuery
                 "
                     INSERT INTO Member (Id, Email, BirthDate, MemberSince)
                     VALUES (@id, @email, @birthDate, @memberSince)
                 "
                 [
-                    "Id", uuid (MemberId.asGuid member'.Id)
-                    "Email", string (Email.asString member'.Email)
-                    "BirthDate", date member'.BirthDate
-                    "MemberSince", timestamptz member'.MemberSince
+                    "Id", Param.memberId m.Id
+                    "Email", Param.email m.Email
+                    "BirthDate", Param.localDate m.BirthDate
+                    "MemberSince", Param.instant m.MemberSince
                 ]
 
         let tryGet memberId =
             trySingle
                 (select "WHERE m.Id = @id")
                 [
-                    "Id", uuid (MemberId.asGuid memberId)
+                    "Id", Param.memberId memberId
                 ]
                 reader
 
@@ -160,7 +219,7 @@ module Database =
             trySingle
                 (select "WHERE m.Email = @email")
                 [
-                    "Email", string (Email.asString email)
+                    "Email", Param.email email
                 ]
                 reader
 
@@ -172,6 +231,6 @@ module Database =
                     RETURNING Id
                 "
                 [
-                    "Id", uuid (MemberId.asGuid memberId)
+                    "Id", Param.memberId memberId
                 ]
                 ignore
