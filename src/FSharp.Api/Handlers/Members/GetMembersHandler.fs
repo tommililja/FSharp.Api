@@ -1,9 +1,7 @@
 namespace FSharp.Api
 
-open Npgsql.FSharp
 open FSharp.Control
 open Farse
-open NodaTime
 open Orsak
 
 module GetMembersHandler =
@@ -19,8 +17,8 @@ module GetMembersHandler =
                 {|
                     Id = x.uuid "id" |> MemberId.fromGuid
                     Email = x.string "email" |> Email
-                    BirthDate = x.dateTime "birthdate" |> LocalDate.FromDateTime
-                    MemberSince = x.dateTime "membersince" |> DateTime.asInstant
+                    BirthDate = x.localDate "birthdate"
+                    MemberSince = x.instant "membersince"
                 |}
             )
 

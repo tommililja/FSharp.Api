@@ -1,8 +1,8 @@
 namespace FSharp.Api.Tests
 
 open System
-open Npgsql
 open NodaTime
+open Npgsql
 
 type TestMember = {
     Id: Guid

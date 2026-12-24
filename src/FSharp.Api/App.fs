@@ -8,6 +8,7 @@ open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
 open NodaTime
+open Npgsql
 open Oxpecker
 
 module App =
@@ -20,6 +21,15 @@ module App =
         .AddHttpClient()
         .AddHttpContextAccessor()
         .AddProblemDetails()
+
+    !builder.Services
+        .AddNpgsqlDataSource(String.Empty, fun _ builder ->
+            builder.ConnectionStringBuilder.ConnectionString <-
+                appSettings.Value.ConnectionString
+            !builder.UseNodaTime()
+        )
+
+    !builder.Services
         .AddScoped<AppEnv>(fun x ->
             new AppEnv {
                 NewGuid = Guid.NewGuid
@@ -30,6 +40,7 @@ module App =
                     x.GetRequiredService<IHttpContextAccessor>()
                         .HttpContext.RequestAborted
                 AppSettings = appSettings.Value
+                DataSource = x.GetRequiredService<NpgsqlDataSource>()
             }
         )
 

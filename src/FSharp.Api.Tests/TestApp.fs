@@ -13,6 +13,7 @@ open Microsoft.AspNetCore.TestHost
 open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Logging
+open Npgsql
 open RichardSzalay.MockHttp
 open Testcontainers.PostgreSql
 open Xunit
@@ -125,6 +126,7 @@ module TestApp =
                         HttpClientFactory = httpClientFactory
                         CancellationToken = cancellationToken
                         AppSettings = appSettings
+                        DataSource = x.GetRequiredService<NpgsqlDataSource>()
                     }
 
                 !httpHandlers.Fallback

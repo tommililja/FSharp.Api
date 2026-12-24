@@ -4,9 +4,9 @@ open System
 open System.Net.Http
 open System.Threading
 open System.Threading.Tasks
-open Npgsql
 open Microsoft.Extensions.Logging
 open NodaTime
+open Npgsql
 open Orsak.Scoped
 
 type IGuid =
@@ -38,6 +38,7 @@ type Params = {
     HttpClientFactory: IHttpClientFactory
     CancellationToken: CancellationToken
     AppSettings: AppSettings
+    DataSource: NpgsqlDataSource
 }
 
 type SqlTransactionScope(transaction:NpgsqlTransaction) =
@@ -93,7 +94,7 @@ type TransactionEnv(param, scope:SqlTransactionScope) =
 type AppEnv(param) =
     inherit EnvBase(param)
 
-    let connection = new NpgsqlConnection(param.AppSettings.ConnectionString)
+    let connection = param.DataSource.CreateConnection()
 
     let opened =
         lazy (

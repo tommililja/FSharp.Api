@@ -1,126 +1,38 @@
 namespace FSharp.Api
 
-open System
-open System.Net.Http
-open Farse
 open NodaTime
-open NodaTime.Text
-open Orsak
+open Npgsql
+open NpgsqlTypes
 
 [<AutoOpen>]
-module Operators =
+module Extensions =
 
-    let (!) = ignore
+    type Sql with
+        static member timestamptz(instant:Instant) =
+            let param = NpgsqlParameter<Instant>(
+                NpgsqlDbType = NpgsqlDbType.TimestampTz,
+                TypedValue = instant
+            )
+            SqlValue.Parameter(param)
 
-module Option =
+        static member timestamptzOrNone(instant:Instant option) =
+            match instant with
+            | Some x -> Sql.timestamptz(x)
+            | None -> Sql.dbnull
 
-    let asResult e = function
-        | Some x -> Ok x
-        | None -> Error e
+        static member date(date:LocalDate) =
+            let param = NpgsqlParameter<LocalDate>(
+                NpgsqlDbType = NpgsqlDbType.Date,
+                TypedValue = date
+            )
+            SqlValue.Parameter(param)
 
-module Guid =
+    type RowReader with
+        member this.localDate(column) =
+            this.fieldValue<LocalDate>(column)
 
-    let create () =
-        Effect.Create(fun (env:#IGuid) ->
-            env.CreateGuid()
-        )
+        member this.instant(column) =
+            this.fieldValue<Instant>(column)
 
-    let asString (x:Guid) =
-        x.ToString("N")
-
-module Instant =
-
-    let private timeZone = DateTimeZoneProviders.Tzdb["Europe/Stockholm"]
-
-    let now () =
-        Effect.Create(fun (env:#ITime) ->
-            env.GetCurrentTime().ToUnixTimeSeconds()
-            |> Instant.FromUnixTimeSeconds
-        )
-
-    let asLocalDate (instant:Instant) =
-        instant.InZone(timeZone).Date
-
-    let as8601String =
-        InstantPattern.ExtendedIso.Format
-
-module DateTime =
-
-    let asInstant (dateTime:DateTime) =
-        DateTime.SpecifyKind(dateTime, DateTimeKind.Utc)
-        |> Instant.FromDateTimeUtc
-
-module LocalDate =
-
-    let parse str =
-        match LocalDatePattern.Iso.Parse(str) with
-        | result when result.Success -> Ok result.Value
-        | _ -> Error "Expected 'yyyy-MM-dd' format."
-
-    let yearsBetween (x:LocalDate) (y:LocalDate) =
-        Period.Between(x, y, PeriodUnits.Years).Years
-
-    let as8601String x =
-        LocalDatePattern.Iso.Format(x)
-
-module SqlConnection =
-
-    let get () =
-        Effect.Create(fun (env:#IDatabase) ->
-            env.GetConnection()
-        )
-
-module SqlTransaction =
-
-    let get () =
-        Effect.Create(fun (env:#IDatabaseTransaction) ->
-            env.GetTransaction()
-        )
-
-module CancellationToken =
-
-    let get () =
-        Effect.Create(fun (env:#ICancellationToken) ->
-            env.GetCancellationToken()
-        )
-
-module Logger =
-
-    let get name =
-        Effect.Create (fun (env:#ILogging) ->
-            env.GetLogger(name)
-        )
-
-module HttpClient =
-
-    let get () =
-        Effect.Create (fun (env:#IHttpClient) ->
-            env.GetHttpClient()
-        )
-
-module HttpResponseMessage =
-
-    let parse parser token (message:HttpResponseMessage) =
-        task {
-            use! stream = message.Content.ReadAsStreamAsync(token)
-            let! result = parser |> Parser.parseAsync stream token
-            return result
-        }
-
-module Effect =
-
-    let someOr e (effect:Effect<_, _ option, _>) =
-        eff {
-            let! x = effect
-            let! r = Option.asResult e x
-            return r
-        }
-
-    let noneOr e (effect:Effect<_, _ option, _>) =
-        eff {
-            let! x = effect
-            return!
-                match x with
-                | Some _ -> Error e
-                | None -> Ok ()
-        }
+        member this.instantOrNone(column) =
+            this.fieldValueOrNone<Instant>(column)

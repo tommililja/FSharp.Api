@@ -2,7 +2,6 @@ namespace FSharp.Api
 
 open System.Data
 open FSharp.Control
-open NodaTime
 open Npgsql
 open Npgsql.FSharp
 open Orsak
@@ -35,7 +34,8 @@ module Database =
                 |> Sql.cancellationToken token
 
             do!
-                Sql.executeNonQueryAsync props
+                props
+                |> Sql.executeNonQueryAsync
                 |> Task.map ignore
         }
 
@@ -75,9 +75,9 @@ module Database =
         let reader (x:RowReader) =
             {
                 Token = x.uuid "cardtoken"
-                IssuedAt = x.dateTime "cardissuedat" |> DateTime.asInstant
-                ExpiresAt = x.dateTime "cardexpiresat" |> DateTime.asInstant
-                BlockedAt = x.dateTimeOrNone "cardblockedat" |> Option.map DateTime.asInstant
+                IssuedAt = x.instant "cardissuedat"
+                ExpiresAt = x.instant "cardexpiresat"
+                BlockedAt = x.instantOrNone "cardblockedat"
             }
 
         let add memberId card =
@@ -89,9 +89,9 @@ module Database =
                 [
                     "Token", uuid card.Token
                     "MemberId", uuid (MemberId.asGuid memberId)
-                    "IssuedAt", timestamptz (card.IssuedAt.ToDateTimeUtc())
-                    "ExpiresAt", timestamptz (card.ExpiresAt.ToDateTimeUtc())
-                    "BlockedAt", timestamptzOrNone (card.BlockedAt |> Option.map _.ToDateTimeUtc())
+                    "IssuedAt", timestamptz card.IssuedAt
+                    "ExpiresAt", timestamptz card.ExpiresAt
+                    "BlockedAt", timestamptzOrNone card.BlockedAt
                 ]
 
         let update card =
@@ -104,8 +104,8 @@ module Database =
                 "
                 [
                     "Token", uuid card.Token
-                    "ExpiresAt", timestamptz (card.ExpiresAt.ToDateTimeUtc())
-                    "BlockedAt", timestamptzOrNone (card.BlockedAt |> Option.map _.ToDateTimeUtc())
+                    "ExpiresAt", timestamptz card.ExpiresAt
+                    "BlockedAt", timestamptzOrNone card.BlockedAt
                 ]
 
     module Members =
@@ -114,8 +114,8 @@ module Database =
             {
                 Id = x.uuid "id" |> MemberId.fromGuid
                 Email = x.string "email" |> Email
-                BirthDate = x.dateTime "birthdate" |> LocalDate.FromDateTime
-                MemberSince = x.dateTime "membersince" |> DateTime.asInstant
+                BirthDate = x.localDate "birthdate"
+                MemberSince = x.instant "membersince"
                 Card = Cards.reader x
             }
 
@@ -144,8 +144,8 @@ module Database =
                 [
                     "Id", uuid (MemberId.asGuid member'.Id)
                     "Email", string (Email.asString member'.Email)
-                    "BirthDate", date (member'.BirthDate.ToDateTimeUnspecified())
-                    "MemberSince", timestamptz (member'.MemberSince.ToDateTimeUtc())
+                    "BirthDate", date member'.BirthDate
+                    "MemberSince", timestamptz member'.MemberSince
                 ]
 
         let tryGet memberId =
